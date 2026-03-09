@@ -121,6 +121,9 @@ def create_drive():
         )
 
     try:
+        
+        if isinstance(deadline_raw, str) and deadline_raw.endswith("Z"):
+            deadline_raw = deadline_raw[:-1] + "+00:00"
         parsed_deadline = datetime.fromisoformat(deadline_raw)
         if parsed_deadline.tzinfo is not None:
             parsed_deadline = parsed_deadline.astimezone(timezone.utc).replace(
@@ -185,7 +188,10 @@ def update_drive(did):
 
     if body.get("application_deadline"):
         try:
-            parsed_dl = datetime.fromisoformat(body["application_deadline"])
+            raw_dl = body["application_deadline"]
+            if isinstance(raw_dl, str) and raw_dl.endswith("Z"):
+                raw_dl = raw_dl[:-1] + "+00:00"
+            parsed_dl = datetime.fromisoformat(raw_dl)
             if parsed_dl.tzinfo is not None:
                 parsed_dl = parsed_dl.astimezone(timezone.utc).replace(tzinfo=None)
             drive.application_deadline = parsed_dl

@@ -251,16 +251,44 @@
               </div>
 
               <div class="mb-3">
-                <label for="driveDeadline" class="form-label"
-                  >Application Deadline</label
-                >
-                <input
-                  type="datetime-local"
-                  class="form-control"
-                  id="driveDeadline"
-                  v-model="formFields.application_deadline"
-                  required
-                />
+                <label class="form-label">Application Deadline</label>
+                <div class="d-flex gap-2 align-items-center">
+                  <input
+                    type="date"
+                    class="form-control"
+                    v-model="deadlineDate"
+                    required
+                  />
+                  <select
+                    class="form-select"
+                    v-model.number="deadlineHour"
+                    style="max-width: 80px"
+                    required
+                  >
+                    <option v-for="h in 12" :key="h" :value="h">
+                      {{ String(h).padStart(2, "0") }}
+                    </option>
+                  </select>
+                  <span class="fw-bold">:</span>
+                  <select
+                    class="form-select"
+                    v-model.number="deadlineMinute"
+                    style="max-width: 80px"
+                    required
+                  >
+                    <option v-for="m in 60" :key="m - 1" :value="m - 1">
+                      {{ String(m - 1).padStart(2, "0") }}
+                    </option>
+                  </select>
+                  <select
+                    class="form-select"
+                    v-model="deadlineAmPm"
+                    style="max-width: 80px"
+                  >
+                    <option value="AM">AM</option>
+                    <option value="PM">PM</option>
+                  </select>
+                </div>
               </div>
             </div>
             <div class="modal-footer">
@@ -316,6 +344,10 @@ export default {
         eligibility_year: 4,
         application_deadline: "",
       },
+      deadlineDate: "",
+      deadlineHour: 12,
+      deadlineMinute: 0,
+      deadlineAmPm: "AM",
     };
   },
   mounted() {
@@ -348,6 +380,23 @@ export default {
         eligibility_year: 4,
         application_deadline: "",
       };
+      this.deadlineDate = "";
+      this.deadlineHour = 12;
+      this.deadlineMinute = 0;
+      this.deadlineAmPm = "AM";
+    },
+    buildDeadlineISO() {
+      if (!this.deadlineDate) return "";
+      let hours = this.deadlineHour;
+      if (this.deadlineAmPm === "AM") {
+        if (hours === 12) hours = 0;
+      } else {
+        if (hours !== 12) hours += 12;
+      }
+      const dt = new Date(
+        `${this.deadlineDate}T${String(hours).padStart(2, "0")}:${String(this.deadlineMinute).padStart(2, "0")}:00`,
+      );
+      return dt.toISOString();
     },
     dismissDialogs() {
       this.showCreateDialog = false;
@@ -366,7 +415,16 @@ export default {
       this.formFields.eligibility_year = drv.eligibility_year || 4;
       if (drv.application_deadline) {
         const dt = new Date(drv.application_deadline);
-        this.formFields.application_deadline = dt.toISOString().slice(0, 16);
+        const yyyy = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, "0");
+        const dd = String(dt.getDate()).padStart(2, "0");
+        this.deadlineDate = `${yyyy}-${mm}-${dd}`;
+        let hours = dt.getHours();
+        this.deadlineMinute = dt.getMinutes();
+        this.deadlineAmPm = hours >= 12 ? "PM" : "AM";
+        if (hours === 0) hours = 12;
+        else if (hours > 12) hours -= 12;
+        this.deadlineHour = hours;
       }
       this.showEditDialog = true;
     },
@@ -375,11 +433,8 @@ export default {
       this.errText = "";
       try {
         const body = { ...this.formFields };
-        if (body.application_deadline) {
-          body.application_deadline = new Date(
-            body.application_deadline,
-          ).toISOString();
-        }
+        const isoDeadline = this.buildDeadlineISO();
+        if (isoDeadline) body.application_deadline = isoDeadline;
         await api.post("/company/drives", body);
         this.notice = "drive created, pending admin approval";
         this.dismissDialogs();
@@ -395,11 +450,8 @@ export default {
       this.errText = "";
       try {
         const body = { ...this.formFields };
-        if (body.application_deadline) {
-          body.application_deadline = new Date(
-            body.application_deadline,
-          ).toISOString();
-        }
+        const isoDeadline = this.buildDeadlineISO();
+        if (isoDeadline) body.application_deadline = isoDeadline;
         await api.put(`/company/drives/${this.editTargetId}`, body);
         this.notice = "drive updated";
         this.dismissDialogs();
